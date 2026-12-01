@@ -14,24 +14,25 @@ npm test                              # testes da lógica (Node 20+)
 
 ## Publicar na AWS (free tier)
 
-S3 privado + CloudFront (HTTPS), criados por `infra/template.yaml`.
+S3 privado + CloudFront (HTTPS), criados direto pela AWS CLI (sem CloudFormation).
+O script é idempotente: reaproveita bucket, OAC e distribuição que já existirem.
 
 ```bash
-aws configure        # ou: aws login
-./deploy.sh          # testa, cria/atualiza a stack, envia os arquivos e imprime a URL
+aws login            # ou: aws configure
+./deploy.sh          # testa, cria/reaproveita a infra, envia os arquivos e imprime a URL
 ```
 
-Variáveis opcionais: `STACK` (padrão `pontos`) e `AWS_REGION` (padrão `us-east-1`).
-A primeira criação do CloudFront leva alguns minutos. Para publicar mudanças, rode `./deploy.sh` de novo.
+Variáveis opcionais: `NAME` (padrão `pontos`), `AWS_REGION` (padrão `us-east-1`) e
+`BUCKET` (padrão `pontos-site-<id da conta>`). A primeira criação do CloudFront leva alguns
+minutos para propagar. Para publicar mudanças, rode `./deploy.sh` de novo.
+
+Custo: dentro do free tier (CloudFront: 1 TB/10 mi de requisições por mês sempre grátis;
+o site ocupa ~60 KB no S3).
 
 ### Remover tudo
 
-```bash
-BUCKET=$(aws cloudformation describe-stacks --stack-name pontos \
-  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
-aws s3 rm "s3://$BUCKET" --recursive
-aws cloudformation delete-stack --stack-name pontos
-```
+1. CloudFront → desabilite e depois exclua a distribuição `pontos-site`; exclua o OAC `pontos-oac`.
+2. `aws s3 rb s3://pontos-site-<id da conta> --force`
 
 ## Backup
 
