@@ -63,3 +63,131 @@ test('isUnlocked compara com a meta', () => {
   assert.equal(kidPoints(s, 'k2', DAY), 60);
   assert.equal(isUnlocked(s, 'k2', DAY), true);
 });
+
+// ---- Task 2 ----
+import {
+  setKid, addTask, updateTask, removeTask, history, streak, pruneDays,
+  STORAGE_KEY, loadState, saveState, exportBackup, parseBackup,
+} from '../site/logic.js';
+
+const fakeStorage = (initial = {}) => {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+  };
+};
+
+const unlockDay = (s, kidId, day) => {
+  for (const t of s.kids.find((k) => k.id === kidId).tasks) s = toggleTask(s, kidId, t.id, day);
+  return s;
+};
+
+test('setKid valida meta e nome', () => {
+  const s = defaultState();
+  for (const goal of [0, -5, 'abc', 2.5, 10000]) {
+    assert.throws(() => setKid(s, 'k1', { name: 'Ana', goal }), /Meta deve ser um número inteiro entre 1 e 9999/);
+  }
+  assert.throws(() => setKid(s, 'k1', { name: '   ', goal: 50 }), /Nome não pode ficar vazio/);
+  const s2 = setKid(s, 'k1', { name: '  Ana ', goal: '80' });
+  assert.equal(s2.kids[0].name, 'Ana');
+  assert.equal(s2.kids[0].goal, 80);
+  assert.deepEqual(s2.kids[1], s.kids[1]);
+  assert.equal(s.kids[0].name, 'Irmão 1');
+});
+
+test('addTask para os dois irmãos gera ids únicos', () => {
+  const s = defaultState();
+  const s2 = addTask(s, ['k1', 'k2'], 'Banho', 15);
+  const n1 = s2.kids[0].tasks.at(-1);
+  const n2 = s2.kids[1].tasks.at(-1);
+  assert.equal(n1.name, 'Banho');
+  assert.equal(n2.points, 15);
+  const ids = s2.kids.flatMap((k) => k.tasks.map((t) => t.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(s.kids[0].tasks.length, 5);
+});
+
+test('addTask valida pontos e nome', () => {
+  const s = defaultState();
+  for (const p of [0, -1, 1000, 'x', 1.5]) {
+    assert.throws(() => addTask(s, ['k1'], 'Banho', p), /Pontos devem ser um número inteiro entre 1 e 999/);
+  }
+  assert.throws(() => addTask(s, ['k1'], '', 10), /Nome não pode ficar vazio/);
+  assert.equal(s.kids[0].tasks.length, 5);
+});
+
+test('updateTask altera nome e pontos com validação', () => {
+  const s = defaultState();
+  const s2 = updateTask(s, 'k1', 't1', { name: 'Cama', points: 12 });
+  assert.deepEqual(s2.kids[0].tasks[0], { id: 't1', name: 'Cama', points: 12 });
+  assert.throws(() => updateTask(s, 'k1', 't1', { name: 'Cama', points: 0 }), /Pontos/);
+});
+
+test('removeTask de tarefa marcada hoje zera seus pontos sem erro', () => {
+  let s = toggleTask(defaultState(), 'k1', 't1', DAY);
+  s = removeTask(s, 'k1', 't1');
+  assert.equal(kidPoints(s, 'k1', DAY), 0);
+  assert.equal(s.kids[0].tasks.some((t) => t.id === 't1'), false);
+  assert.doesNotThrow(() => history(s, 'k1', DAY));
+});
+
+test('history retorna 14 dias do mais recente para trás', () => {
+  const s = toggleTask(defaultState(), 'k1', 't1', '2026-02-28');
+  const h = history(s, 'k1', '2026-03-01');
+  assert.equal(h.length, 14);
+  assert.deepEqual(h[0], { day: '2026-03-01', points: 0, goal: 100, unlocked: false });
+  assert.equal(h[1].day, '2026-02-28');
+  assert.equal(h[1].points, 10);
+  assert.equal(h[13].day, '2026-02-16');
+});
+
+test('streak conta dias liberados consecutivos', () => {
+  let s = defaultState();
+  for (const d of ['2026-03-01', '2026-03-02', '2026-03-03']) s = unlockDay(s, 'k2', d);
+  assert.equal(streak(s, 'k2', '2026-03-04'), 3);
+  s = unlockDay(s, 'k2', '2026-03-04');
+  assert.equal(streak(s, 'k2', '2026-03-04'), 4);
+  let gap = defaultState();
+  for (const d of ['2026-03-01', '2026-03-03']) gap = unlockDay(gap, 'k2', d);
+  assert.equal(streak(gap, 'k2', '2026-03-04'), 1);
+});
+
+test('pruneDays mantém no máximo 90 dias', () => {
+  let s = toggleTask(defaultState(), 'k1', 't1', '2025-12-01'); // 90 dias antes de 2026-03-01
+  s = toggleTask(s, 'k1', 't1', '2025-11-30'); // 91 dias antes
+  const p = pruneDays(s, '2026-03-01');
+  assert.ok('2025-12-01' in p.days);
+  assert.ok(!('2025-11-30' in p.days));
+});
+
+test('loadState cai no padrão com storage vazio, corrompido ou com erro', () => {
+  assert.deepEqual(loadState(fakeStorage()), defaultState());
+  assert.deepEqual(loadState(fakeStorage({ [STORAGE_KEY]: '{lixo' })), defaultState());
+  assert.deepEqual(loadState(fakeStorage({ [STORAGE_KEY]: '{"version":1}' })), defaultState());
+  const broken = { getItem: () => { throw new Error('SecurityError'); } };
+  assert.deepEqual(loadState(broken), defaultState());
+});
+
+test('saveState + loadState fazem ida e volta', () => {
+  const st = fakeStorage();
+  const s = toggleTask(defaultState(), 'k1', 't1', todayKey());
+  assert.equal(saveState(st, s), true);
+  assert.deepEqual(loadState(st), s);
+});
+
+test('saveState não lança quando o storage falha', () => {
+  const broken = { setItem: () => { throw new Error('QuotaExceeded'); } };
+  assert.equal(saveState(broken, defaultState()), false);
+});
+
+test('backup exporta e importa; rejeita conteúdo inválido', () => {
+  const s = toggleTask(defaultState(), 'k1', 't1', DAY);
+  assert.deepEqual(parseBackup(exportBackup(s)), s);
+  assert.throws(() => parseBackup('{}'), /Backup inválido/);
+  assert.throws(() => parseBackup('x'), /Backup inválido/);
+  const bad = JSON.parse(exportBackup(s));
+  bad.kids[0].tasks[0].points = 'dez';
+  assert.throws(() => parseBackup(JSON.stringify(bad)), /Backup inválido/);
+});

@@ -63,3 +63,132 @@ export function isUnlocked(state, kidId, day) {
   const kid = findKid(state, kidId);
   return Boolean(kid) && kidPoints(state, kidId, day) >= kid.goal;
 }
+
+// ---- Edição ----
+
+function cleanName(name, max) {
+  const n = String(name ?? '').trim().slice(0, max);
+  if (!n) throw new Error('Nome não pode ficar vazio');
+  return n;
+}
+
+function cleanInt(value, min, max, message) {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(message);
+  return n;
+}
+
+const cleanGoal = (v) => cleanInt(v, 1, 9999, 'Meta deve ser um número inteiro entre 1 e 9999');
+const cleanPoints = (v) => cleanInt(v, 1, 999, 'Pontos devem ser um número inteiro entre 1 e 999');
+
+const mapKid = (state, kidId, fn) => ({
+  ...state,
+  kids: state.kids.map((k) => (k.id === kidId ? fn(k) : k)),
+});
+
+export function setKid(state, kidId, { name, goal }) {
+  const clean = { name: cleanName(name, 20), goal: cleanGoal(goal) };
+  return mapKid(state, kidId, (k) => ({ ...k, ...clean }));
+}
+
+function nextTaskNumber(state) {
+  const nums = state.kids.flatMap((k) => k.tasks.map((t) => Number(t.id.slice(1)) || 0));
+  return Math.max(0, ...nums) + 1;
+}
+
+export function addTask(state, kidIds, name, points) {
+  const clean = { name: cleanName(name, 40), points: cleanPoints(points) };
+  let n = nextTaskNumber(state);
+  let next = state;
+  for (const kidId of kidIds) {
+    const task = { id: `t${n++}`, ...clean };
+    next = mapKid(next, kidId, (k) => ({ ...k, tasks: [...k.tasks, task] }));
+  }
+  return next;
+}
+
+export function updateTask(state, kidId, taskId, { name, points }) {
+  const clean = { name: cleanName(name, 40), points: cleanPoints(points) };
+  return mapKid(state, kidId, (k) => ({
+    ...k,
+    tasks: k.tasks.map((t) => (t.id === taskId ? { ...t, ...clean } : t)),
+  }));
+}
+
+export function removeTask(state, kidId, taskId) {
+  return mapKid(state, kidId, (k) => ({ ...k, tasks: k.tasks.filter((t) => t.id !== taskId) }));
+}
+
+// ---- Histórico ----
+
+function addDays(day, n) {
+  const [y, m, d] = day.split('-').map(Number);
+  return todayKey(new Date(y, m - 1, d + n, 12));
+}
+
+export function history(state, kidId, today, n = 14) {
+  const goal = findKid(state, kidId)?.goal ?? 0;
+  return Array.from({ length: n }, (_, i) => {
+    const day = addDays(today, -i);
+    return { day, points: kidPoints(state, kidId, day), goal, unlocked: isUnlocked(state, kidId, day) };
+  });
+}
+
+export function streak(state, kidId, today) {
+  let day = isUnlocked(state, kidId, today) ? today : addDays(today, -1);
+  let count = 0;
+  while (isUnlocked(state, kidId, day)) {
+    count++;
+    day = addDays(day, -1);
+  }
+  return count;
+}
+
+export function pruneDays(state, today, keep = 90) {
+  const oldest = addDays(today, -keep);
+  const days = Object.fromEntries(Object.entries(state.days).filter(([d]) => d >= oldest));
+  return { ...state, days };
+}
+
+// ---- Persistência e backup ----
+
+export const STORAGE_KEY = 'pontos:v1';
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function isValidState(s) {
+  return isObj(s) && s.version === 1 && isObj(s.days)
+    && Array.isArray(s.kids) && s.kids.length === 2
+    && s.kids.every((k) => isObj(k) && typeof k.id === 'string' && typeof k.name === 'string'
+      && Number.isInteger(k.goal) && Array.isArray(k.tasks)
+      && k.tasks.every((t) => isObj(t) && typeof t.id === 'string'
+        && typeof t.name === 'string' && Number.isInteger(t.points)));
+}
+
+export function loadState(storage) {
+  try {
+    const s = JSON.parse(storage.getItem(STORAGE_KEY));
+    if (isValidState(s)) return pruneDays(s, todayKey());
+  } catch { /* storage indisponível ou JSON inválido */ }
+  return defaultState();
+}
+
+export function saveState(storage, state) {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function exportBackup(state) {
+  return JSON.stringify(state, null, 2);
+}
+
+export function parseBackup(text) {
+  let s;
+  try { s = JSON.parse(text); } catch { s = null; }
+  if (!isValidState(s)) throw new Error('Backup inválido');
+  return s;
+}
