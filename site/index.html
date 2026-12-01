@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f0626">
+  <title>Pontos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23ff4fb3' d='M1 2h2v1h2V2h2v3H6v1H5v1H3V6H2V5H1z'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1 class="logo">Pontos</h1>
+    <p class="date" id="date"></p>
+    <button class="icon-btn" id="mute" type="button" aria-label="Som ligado">🔊</button>
+  </header>
+
+  <nav class="tabs" aria-label="Seções">
+    <button type="button" data-tab="hoje" aria-current="page">Hoje</button>
+    <button type="button" data-tab="historico">Histórico</button>
+    <button type="button" data-tab="ajustes">Ajustes</button>
+  </nav>
+
+  <p class="warn" id="warn" hidden>Não foi possível salvar neste navegador. Exporte um backup em Ajustes.</p>
+
+  <main>
+    <section id="hoje" class="players"></section>
+    <section id="historico" hidden></section>
+    <section id="ajustes" hidden></section>
+  </main>
+
+  <div class="levelup" id="levelup" hidden role="alert">
+    <div class="levelup-box">
+      <p class="levelup-title">Level up!</p>
+      <p class="levelup-name" id="levelup-name"></p>
+      <p class="levelup-sub">Computador liberado</p>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
