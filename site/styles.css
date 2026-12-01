@@ -16,6 +16,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -222,8 +224,6 @@ main { max-width: 960px; margin: 0 auto; }
   padding: 16px;
 }
 
-.levelup[hidden] { display: none; }
-
 .levelup-box {
   text-align: center;
   background: var(--panel);
@@ -250,3 +250,70 @@ main { max-width: 960px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {
   .levelup-box, .levelup-title { animation: none; }
 }
+
+/* ---- Histórico ---- */
+
+.streak { font-family: var(--pixel); font-size: 11px; color: var(--pink); margin: 12px 0 14px; }
+
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+
+.hist li {
+  display: grid;
+  grid-template-columns: 4.5em 1.5em 1fr;
+  padding: 2px 10px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.hist li.is-go { color: var(--go); }
+.h-pts { text-align: right; }
+
+/* ---- Ajustes ---- */
+
+.settings-extra { margin-top: 28px; }
+
+.sub { font-family: var(--pixel); font-size: 11px; color: var(--muted); margin: 20px 0 8px; }
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 10px;
+  margin: 8px 0;
+}
+
+.form-row label { display: grid; gap: 2px; color: var(--muted); flex: 1 1 8em; }
+
+.form-row input, .form-row select {
+  min-height: 44px;
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 3px solid var(--panel-2);
+  color: var(--ink);
+}
+
+.form-row input:focus { border-color: var(--pink); }
+
+.task-row input[name="name"] { flex: 1 1 100%; width: auto; }
+.task-row input[name="points"] { flex: 0 0 3.5em; width: 3.5em; }
+.task-row .btn { padding: 0 10px; }
+
+.btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-family: var(--pixel);
+  font-size: 10px;
+  background: var(--pink);
+  color: var(--bg);
+  border: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn-ghost { background: transparent; color: var(--candy); border: 3px solid var(--panel-2); }
+.form-row .file-btn { flex: 0 0 auto; display: inline-grid; color: var(--candy); }
+
+.msg { flex-basis: 100%; margin: 0; min-height: 0; color: var(--go); }
+.msg:empty { display: none; }
+.msg.is-error { color: var(--danger); }
