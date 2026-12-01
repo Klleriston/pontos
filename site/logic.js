@@ -91,9 +91,14 @@ export function setKid(state, kidId, { name, goal }) {
   return mapKid(state, kidId, (k) => ({ ...k, ...clean }));
 }
 
+// Considera também ids que só restam no histórico, para que uma tarefa nova
+// nunca herde marcações de uma tarefa removida.
 function nextTaskNumber(state) {
-  const nums = state.kids.flatMap((k) => k.tasks.map((t) => Number(t.id.slice(1)) || 0));
-  return Math.max(0, ...nums) + 1;
+  const ids = [
+    ...state.kids.flatMap((k) => k.tasks.map((t) => t.id)),
+    ...Object.values(state.days).flatMap((d) => Object.values(d).flat()),
+  ];
+  return Math.max(0, ...ids.map((id) => Number(id.slice(1)) || 0)) + 1;
 }
 
 export function addTask(state, kidIds, name, points) {
@@ -155,14 +160,23 @@ export function pruneDays(state, today, keep = 90) {
 export const STORAGE_KEY = 'pontos:v1';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const ID = /^[a-z]\d+$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const isValidTask = (t) => isObj(t) && ID.test(t.id) && typeof t.name === 'string' && isInt(t.points, 1, 999);
+
+const isValidKid = (k) => isObj(k) && ID.test(k.id) && typeof k.name === 'string'
+  && isInt(k.goal, 1, 9999) && Array.isArray(k.tasks) && k.tasks.every(isValidTask);
+
+const isValidDay = ([day, entry]) => DAY.test(day) && isObj(entry)
+  && Object.entries(entry).every(([kidId, ids]) => ID.test(kidId)
+    && Array.isArray(ids) && ids.every((id) => typeof id === 'string' && ID.test(id)));
 
 function isValidState(s) {
-  return isObj(s) && s.version === 1 && isObj(s.days)
-    && Array.isArray(s.kids) && s.kids.length === 2
-    && s.kids.every((k) => isObj(k) && typeof k.id === 'string' && typeof k.name === 'string'
-      && Number.isInteger(k.goal) && Array.isArray(k.tasks)
-      && k.tasks.every((t) => isObj(t) && typeof t.id === 'string'
-        && typeof t.name === 'string' && Number.isInteger(t.points)));
+  return isObj(s) && s.version === 1
+    && Array.isArray(s.kids) && s.kids.length === 2 && s.kids.every(isValidKid)
+    && isObj(s.days) && Object.entries(s.days).every(isValidDay);
 }
 
 export function loadState(storage) {

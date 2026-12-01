@@ -191,3 +191,51 @@ test('backup exporta e importa; rejeita conteúdo inválido', () => {
   bad.kids[0].tasks[0].points = 'dez';
   assert.throws(() => parseBackup(JSON.stringify(bad)), /Backup inválido/);
 });
+
+// ---- Correções da revisão final ----
+
+test('tarefa nova não reutiliza id de tarefa removida que estava marcada', () => {
+  let s = toggleTask(defaultState(), 'k2', 't9', DAY);
+  s = removeTask(s, 'k2', 't9');
+  s = addTask(s, ['k2'], 'Nova', 50);
+  const nova = s.kids[1].tasks.at(-1);
+  assert.notEqual(nova.id, 't9');
+  assert.equal(isDone(s, 'k2', nova.id, DAY), false);
+  assert.equal(kidPoints(s, 'k2', DAY), 0);
+});
+
+test('backup com dias malformados é rejeitado', () => {
+  const base = JSON.parse(exportBackup(defaultState()));
+  const variants = [
+    { ...base, days: { '2026-12-01': { k1: 5 } } },
+    { ...base, days: { '2026-12-01': { k1: 't1' } } },
+    { ...base, days: { '2026-12-01': { k1: [1] } } },
+    { ...base, days: { '2026-12-01': 'x' } },
+    { ...base, days: { 'ontem': { k1: ['t1'] } } },
+  ];
+  for (const v of variants) assert.throws(() => parseBackup(JSON.stringify(v)), /Backup inválido/);
+});
+
+test('backup com meta ou pontos fora do intervalo é rejeitado', () => {
+  const zeroGoal = JSON.parse(exportBackup(defaultState()));
+  zeroGoal.kids[0].goal = 0;
+  assert.throws(() => parseBackup(JSON.stringify(zeroGoal)), /Backup inválido/);
+  const negPoints = JSON.parse(exportBackup(defaultState()));
+  negPoints.kids[0].tasks[0].points = -5;
+  assert.throws(() => parseBackup(JSON.stringify(negPoints)), /Backup inválido/);
+});
+
+test('backup com ids fora do formato é rejeitado', () => {
+  const badKid = JSON.parse(exportBackup(defaultState()));
+  badKid.kids[0].id = 'k1" onfocus="alert(1)" autofocus x="';
+  assert.throws(() => parseBackup(JSON.stringify(badKid)), /Backup inválido/);
+  const badTask = JSON.parse(exportBackup(defaultState()));
+  badTask.kids[0].tasks[0].id = '<img>';
+  assert.throws(() => parseBackup(JSON.stringify(badTask)), /Backup inválido/);
+});
+
+test('loadState com dias malformados cai no padrão', () => {
+  const bad = { ...defaultState(), days: { '2026-12-01': { k1: 5 } } };
+  const st = { getItem: () => JSON.stringify(bad) };
+  assert.deepEqual(loadState(st), defaultState());
+});
