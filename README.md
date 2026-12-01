@@ -12,27 +12,15 @@ npm test                              # testes da lógica (Node 20+)
 
 > Abrir `site/index.html` direto pelo arquivo não funciona: ES modules precisam de um servidor HTTP.
 
-## Publicar na AWS (free tier)
+## Publicar (GitHub Pages)
 
-S3 privado + CloudFront (HTTPS), criados direto pela AWS CLI (sem CloudFormation).
-O script é idempotente: reaproveita bucket, OAC e distribuição que já existirem.
+Cada `git push` na branch `main` roda os testes e publica a pasta `site/` via GitHub Actions
+(`.github/workflows/pages.yml`) em https://klleriston.github.io/pontos/.
 
-```bash
-aws login            # ou: aws configure
-./deploy.sh          # testa, cria/reaproveita a infra, envia os arquivos e imprime a URL
-```
+### Alternativa: AWS (S3 + CloudFront)
 
-Variáveis opcionais: `NAME` (padrão `pontos`), `AWS_REGION` (padrão `us-east-1`) e
-`BUCKET` (padrão `pontos-site-<id da conta>`). A primeira criação do CloudFront leva alguns
-minutos para propagar. Para publicar mudanças, rode `./deploy.sh` de novo.
-
-Custo: dentro do free tier (CloudFront: 1 TB/10 mi de requisições por mês sempre grátis;
-o site ocupa ~60 KB no S3).
-
-### Remover tudo
-
-1. CloudFront → desabilite e depois exclua a distribuição `pontos-site`; exclua o OAC `pontos-oac`.
-2. `aws s3 rb s3://pontos-site-<id da conta> --force`
+`./deploy.sh` cria a infra pela AWS CLI e publica (requer `aws login` numa conta que permita
+criar bucket S3 e distribuição CloudFront). Variáveis opcionais: `NAME`, `AWS_REGION`, `BUCKET`.
 
 ## Backup
 
